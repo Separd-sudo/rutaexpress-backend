@@ -27,6 +27,7 @@ public class AuditClient {
     private final String directExchangeName;
     private final String warehouseDirectRk;
     private final String labelDirectRk;
+    private final String notifyDirectRk;
     private final boolean rabbitEnabled;
     private final ShipmentEventPublisher kafkaPublisher;
     private final TaskExecutor taskExecutor;
@@ -40,12 +41,14 @@ public class AuditClient {
             @Value("${rabbitmq.exchanges.direct:cmd.direct}") String directExchangeName,
             @Value("${rabbitmq.routing-keys.warehouse-direct:warehouse.ticket}") String warehouseDirectRk,
             @Value("${rabbitmq.routing-keys.label-direct:label.gen}") String labelDirectRk,
+            @Value("${rabbitmq.routing-keys.notify-direct:notify.email}") String notifyDirectRk,
             @Value("${rabbitmq.enabled:true}") boolean rabbitEnabled) {
         this.restClient = builder.baseUrl(auditUrl).build();
         this.rabbitTemplate = rabbitTemplate;
         this.directExchangeName = directExchangeName;
         this.warehouseDirectRk = warehouseDirectRk;
         this.labelDirectRk = labelDirectRk;
+        this.notifyDirectRk = notifyDirectRk;
         this.rabbitEnabled = rabbitEnabled;
         this.kafkaPublisher = kafkaPublisher;
         this.taskExecutor = taskExecutor;
@@ -138,7 +141,7 @@ public class AuditClient {
         boolean simulateFailure = envelope.isSimulateFailure();
         if (rabbitEnabled) {
             try {
-                String routingKey = "CREADO".equalsIgnoreCase(newStatus) ? labelDirectRk : warehouseDirectRk;
+                String routingKey = resolveRoutingKey(newStatus);
                 // 2. Publica de forma asíncrona indicando el Exchange y la Routing Key
                 rabbitTemplate.convertAndSend(directExchangeName, routingKey, envelope);
                 log.info("Evento publicado en RabbitMQ (exchange={}, routingKey={}, eventId={}, simulateFailure={}) para shipment: {}",
@@ -163,6 +166,16 @@ public class AuditClient {
                 log.warn("No se pudo registrar evento de auditoría para shipment {}: {}", shipmentId, ex.getMessage());
             }
         }
+    }
+
+    private String resolveRoutingKey(String newStatus) {
+        if ("CREADO".equalsIgnoreCase(newStatus)) {
+            return labelDirectRk;
+        }
+        if ("ENTREGADO".equalsIgnoreCase(newStatus) || "CANCELADO".equalsIgnoreCase(newStatus)) {
+            return notifyDirectRk;
+        }
+        return warehouseDirectRk;
     }
 
     @Data

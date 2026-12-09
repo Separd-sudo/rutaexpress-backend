@@ -32,6 +32,7 @@ public class RabbitMQEventConsumerService {
     private final String directExchangeName;
     private final String warehouseDirectRk;
     private final String labelDirectRk;
+    private final String notifyDirectRk;
 
     private final Set<String> processedEventIds = ConcurrentHashMap.newKeySet();
     private final Deque<ShipmentEventMessage> processedEvents = new ConcurrentLinkedDeque<>();
@@ -45,12 +46,14 @@ public class RabbitMQEventConsumerService {
             @Value("${services.audit.url:http://127.0.0.1:8083}") String auditServiceUrl,
             @Value("${rabbitmq.exchanges.direct:cmd.direct}") String directExchangeName,
             @Value("${rabbitmq.routing-keys.warehouse-direct:warehouse.ticket}") String warehouseDirectRk,
-            @Value("${rabbitmq.routing-keys.label-direct:label.gen}") String labelDirectRk) {
+            @Value("${rabbitmq.routing-keys.label-direct:label.gen}") String labelDirectRk,
+            @Value("${rabbitmq.routing-keys.notify-direct:notify.email}") String notifyDirectRk) {
         this.rabbitTemplate = rabbitTemplate;
         this.auditRestClient = restClientBuilder.baseUrl(auditServiceUrl).build();
         this.directExchangeName = directExchangeName;
         this.warehouseDirectRk = warehouseDirectRk;
         this.labelDirectRk = labelDirectRk;
+        this.notifyDirectRk = notifyDirectRk;
     }
 
     public boolean isDuplicateEvent(String eventId) {
@@ -120,6 +123,7 @@ public class RabbitMQEventConsumerService {
         String newStatus = event.getNewStatus() != null ? event.getNewStatus().toUpperCase() : "";
         return switch (newStatus) {
             case "CREADO" -> labelDirectRk;
+            case "ENTREGADO", "CANCELADO" -> notifyDirectRk;
             default -> warehouseDirectRk;
         };
     }

@@ -34,6 +34,7 @@ rabbitmq:
   routing-keys:
     warehouse-direct: ${RABBITMQ_RK_WAREHOUSE_DIRECT:warehouse.ticket}
     label-direct: ${RABBITMQ_RK_LABEL_DIRECT:label.gen}
+    notify-direct: ${RABBITMQ_RK_NOTIFY_DIRECT:notify.email}
 
 kafka:
   enabled: ${KAFKA_ENABLED:true}

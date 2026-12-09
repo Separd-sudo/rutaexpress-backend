@@ -18,8 +18,8 @@ import org.springframework.context.annotation.Configuration;
 /**
  * Configuración centralizada de la topología RabbitMQ para RutaExpress (EP3).
  * Declara los Exchanges (cmd.direct, cmd.topic, cmd.dead.dlx),
- * las colas principales (q.cmd.warehouse, q.cmd.label),
- * las colas Dead Letter Queue (q.cmd.warehouse.dlq, q.cmd.label.dlq)
+ * las tres colas principales (q.cmd.warehouse, q.cmd.label, q.cmd.notify),
+ * sus colas Dead Letter Queue (q.cmd.warehouse.dlq, q.cmd.label.dlq, q.cmd.notify.dlq)
  * y todos sus Bindings respectivos.
  */
 @Configuration
@@ -46,6 +46,12 @@ public class RabbitMQConfig {
     @Value("${rabbitmq.queues.label-dlq:q.cmd.label.dlq}")
     private String labelDlqName;
 
+    @Value("${rabbitmq.queues.notify:q.cmd.notify}")
+    private String notifyQueueName;
+
+    @Value("${rabbitmq.queues.notify-dlq:q.cmd.notify.dlq}")
+    private String notifyDlqName;
+
     @Value("${rabbitmq.routing-keys.warehouse-direct:warehouse.ticket}")
     private String warehouseDirectRk;
 
@@ -63,6 +69,15 @@ public class RabbitMQConfig {
 
     @Value("${rabbitmq.routing-keys.label-dlq:label.dead}")
     private String labelDlqRk;
+
+    @Value("${rabbitmq.routing-keys.notify-direct:notify.email}")
+    private String notifyDirectRk;
+
+    @Value("${rabbitmq.routing-keys.notify-topic:notify.*}")
+    private String notifyTopicRk;
+
+    @Value("${rabbitmq.routing-keys.notify-dlq:notify.dead}")
+    private String notifyDlqRk;
 
     @Value("${rabbitmq.ttl.main-ms:30000}")
     private Integer mainQueueTtl;
@@ -160,7 +175,42 @@ public class RabbitMQConfig {
     }
 
     // =========================================================================
-    // 4. BEANS INFRAESTRUCTURA (RabbitAdmin, MessageConverter, RabbitTemplate)
+    // 4. CASO DE USO 3: NOTIFICACIONES AL CLIENTE (q.cmd.notify + DLQ)
+    // =========================================================================
+
+    @Bean
+    public Queue notifyQueue() {
+        return QueueBuilder.durable(notifyQueueName)
+                .withArgument("x-message-ttl", mainQueueTtl)
+                .withArgument("x-dead-letter-exchange", dlxExchangeName)
+                .withArgument("x-dead-letter-routing-key", notifyDlqRk)
+                .build();
+    }
+
+    @Bean
+    public Queue notifyDlq() {
+        return QueueBuilder.durable(notifyDlqName)
+                .withArgument("x-message-ttl", dlqTtl)
+                .build();
+    }
+
+    @Bean
+    public Binding notifyDirectBinding(Queue notifyQueue, DirectExchange cmdDirectExchange) {
+        return BindingBuilder.bind(notifyQueue).to(cmdDirectExchange).with(notifyDirectRk);
+    }
+
+    @Bean
+    public Binding notifyTopicBinding(Queue notifyQueue, TopicExchange cmdTopicExchange) {
+        return BindingBuilder.bind(notifyQueue).to(cmdTopicExchange).with(notifyTopicRk);
+    }
+
+    @Bean
+    public Binding notifyDlqBinding(Queue notifyDlq, DirectExchange deadLetterExchange) {
+        return BindingBuilder.bind(notifyDlq).to(deadLetterExchange).with(notifyDlqRk);
+    }
+
+    // =========================================================================
+    // 5. BEANS INFRAESTRUCTURA (RabbitAdmin, MessageConverter, RabbitTemplate)
     // =========================================================================
 
     @Bean
