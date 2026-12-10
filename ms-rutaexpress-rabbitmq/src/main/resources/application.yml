@@ -36,6 +36,8 @@ rabbitmq:
     warehouse-dlq: ${RABBITMQ_QUEUE_WAREHOUSE_DLQ:q.cmd.warehouse.dlq}
     label: ${RABBITMQ_QUEUE_LABEL:q.cmd.label}
     label-dlq: ${RABBITMQ_QUEUE_LABEL_DLQ:q.cmd.label.dlq}
+    notify: ${RABBITMQ_QUEUE_NOTIFY:q.cmd.notify}
+    notify-dlq: ${RABBITMQ_QUEUE_NOTIFY_DLQ:q.cmd.notify.dlq}
   routing-keys:
     warehouse-direct: ${RABBITMQ_RK_WAREHOUSE_DIRECT:warehouse.ticket}
     warehouse-topic: ${RABBITMQ_RK_WAREHOUSE_TOPIC:warehouse.#}
@@ -43,6 +45,9 @@ rabbitmq:
     label-direct: ${RABBITMQ_RK_LABEL_DIRECT:label.gen}
     label-topic: ${RABBITMQ_RK_LABEL_TOPIC:label.*}
     label-dlq: ${RABBITMQ_RK_LABEL_DLQ:label.dead}
+    notify-direct: ${RABBITMQ_RK_NOTIFY_DIRECT:notify.email}
+    notify-topic: ${RABBITMQ_RK_NOTIFY_TOPIC:notify.*}
+    notify-dlq: ${RABBITMQ_RK_NOTIFY_DLQ:notify.dead}
   ttl:
     main-ms: 30000
     dlq-ms: 86400000

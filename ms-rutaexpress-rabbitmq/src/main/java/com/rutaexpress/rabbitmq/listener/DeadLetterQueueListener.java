@@ -15,7 +15,7 @@ import java.io.IOException;
 
 /**
  * Consumidor de Dead Letter Queues (DLQ) para monitoreo y registro en logs de mensajes no entregados
- * (q.cmd.warehouse.dlq y q.cmd.label.dlq).
+ * (q.cmd.warehouse.dlq, q.cmd.label.dlq y q.cmd.notify.dlq).
  */
 @Component
 @Slf4j
@@ -29,6 +29,9 @@ public class DeadLetterQueueListener {
 
     @Value("${rabbitmq.queues.label-dlq:q.cmd.label.dlq}")
     private String labelDlqName;
+
+    @Value("${rabbitmq.queues.notify-dlq:q.cmd.notify.dlq}")
+    private String notifyDlqName;
 
     @RabbitListener(id = "warehouse-dlq-listener", queues = "${rabbitmq.queues.warehouse-dlq:q.cmd.warehouse.dlq}")
     public void consumeWarehouseDlq(
@@ -55,6 +58,20 @@ public class DeadLetterQueueListener {
                 envelope != null && envelope.getPayload() != null ? envelope.getPayload().getTrackingNumber() : "N/A");
 
         consumerService.recordDlqEvent(labelDlqName, envelope, "Fallo en generación de guía/etiqueta de despacho");
+        channel.basicAck(deliveryTag, false);
+    }
+
+    @RabbitListener(id = "notify-dlq-listener", queues = "${rabbitmq.queues.notify-dlq:q.cmd.notify.dlq}")
+    public void consumeNotifyDlq(
+            EventEnvelope envelope,
+            Channel channel,
+            @Header(AmqpHeaders.DELIVERY_TAG) long deliveryTag) throws IOException {
+        log.error("[DLQ CUARENTENA - {}] Mensaje fallido recibido para análisis: eventId={}, tracking={}",
+                notifyDlqName,
+                envelope != null ? envelope.getEventId() : "N/A",
+                envelope != null && envelope.getPayload() != null ? envelope.getPayload().getTrackingNumber() : "N/A");
+
+        consumerService.recordDlqEvent(notifyDlqName, envelope, "Fallo en envío de notificación al cliente");
         channel.basicAck(deliveryTag, false);
     }
 }
